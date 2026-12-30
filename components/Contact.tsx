@@ -4,12 +4,10 @@ import { useState, type FormEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowUpRight,
-  AtSign,
-  Check,
-  Copy,
-  Globe,
+  Code2,
+  FileText,
+  Linkedin,
   Mail,
-  Phone,
   Send,
 } from "lucide-react";
 import { QUICK_DETAILS } from "@/lib/data";
@@ -33,7 +31,6 @@ export function Contact() {
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
-  const [copiedHandle, setCopiedHandle] = useState(false);
 
   const validate = (): FormErrors => {
     const next: FormErrors = {};
@@ -65,17 +62,6 @@ export function Contact() {
       setMessage("");
       showToast("Message received (demo preview). Reach out directly via email anytime!");
     }, 550);
-  };
-
-  const handleCopyHandle = async () => {
-    try {
-      await navigator.clipboard.writeText(QUICK_DETAILS.handle);
-      setCopiedHandle(true);
-      showToast(`Copied handle "${QUICK_DETAILS.handle}"`);
-      window.setTimeout(() => setCopiedHandle(false), 2000);
-    } catch {
-      showToast("Could not copy handle automatically", "info");
-    }
   };
 
   return (
@@ -295,66 +281,65 @@ export function Contact() {
                 </a>
 
                 <a
-                  href={QUICK_DETAILS.phoneHref}
-                  className="group/link flex items-center justify-between gap-3 py-4 transition-colors hover:text-[#38BDF8]"
+                  href={QUICK_DETAILS.github}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group/link flex items-center justify-between gap-3 py-4 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-[#38BDF8]">
-                      <Phone className="h-4 w-4" />
+                      <Code2 className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
                       <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#475569]">
-                        Phone
+                        GitHub
                       </p>
-                      <p className="text-sm text-[#F8FAFC] group-hover/link:text-[#38BDF8] transition-colors">
-                        {QUICK_DETAILS.phone}
+                      <p className="font-mono text-sm text-[#F8FAFC] group-hover/link:text-[#38BDF8] transition-colors">
+                        {QUICK_DETAILS.githubHandle}
                       </p>
                     </div>
                   </div>
                   <ArrowUpRight className="h-4 w-4 shrink-0 text-[#475569] transition-colors group-hover/link:text-[#38BDF8]" />
                 </a>
 
-                <button
-                  type="button"
-                  onClick={handleCopyHandle}
-                  className="group/link flex w-full items-center justify-between gap-3 py-4 text-left transition-colors"
+                <a
+                  href={QUICK_DETAILS.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group/link flex items-center justify-between gap-3 py-4 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-[#818CF8]">
-                      <AtSign className="h-4 w-4" />
+                      <Linkedin className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
                       <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#475569]">
-                        Handle
+                        LinkedIn
                       </p>
                       <p className="font-mono text-sm text-[#F8FAFC] group-hover/link:text-[#818CF8] transition-colors">
-                        {QUICK_DETAILS.handle}
+                        /{QUICK_DETAILS.handle}
                       </p>
                     </div>
                   </div>
-                  {copiedHandle ? (
-                    <Check className="h-4 w-4 shrink-0 text-[#38BDF8]" />
-                  ) : (
-                    <Copy className="h-4 w-4 shrink-0 text-[#475569] transition-colors group-hover/link:text-[#818CF8]" />
-                  )}
-                </button>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[#475569] transition-colors group-hover/link:text-[#818CF8]" />
+                </a>
 
                 <a
-                  href={QUICK_DETAILS.previousPortfolio}
+                  href="/resume.pdf"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="group/link flex items-center justify-between gap-3 pt-4 pb-1 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-[#38BDF8]">
-                      <Globe className="h-4 w-4" />
+                      <FileText className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
                       <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#475569]">
-                        Previous Portfolio
+                        Resume
                       </p>
-                      <p className="truncate text-sm text-[#F8FAFC] group-hover/link:text-[#38BDF8] transition-colors">
-                        portfolio-sm-seven.vercel.app
+                      <p className="text-sm text-[#F8FAFC] group-hover/link:text-[#38BDF8] transition-colors">
+                        View / Download PDF
                       </p>
                     </div>
                   </div>

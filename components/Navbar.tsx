@@ -28,20 +28,43 @@ export function Navbar() {
 
     if (elements.length === 0) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible[0]?.target.id) {
-          setActiveId(visible[0].target.id);
-        }
-      },
-      { rootMargin: "-35% 0px -50% 0px", threshold: [0.1, 0.25, 0.5] }
-    );
+    let rafId = 0;
+    const updateActive = () => {
+      rafId = 0;
+      const scrollMarker = window.scrollY + window.innerHeight * 0.35;
+      const docBottom =
+        window.scrollY + window.innerHeight >=
+        document.documentElement.scrollHeight - 40;
 
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+      if (docBottom) {
+        setActiveId(elements[elements.length - 1].id);
+        return;
+      }
+
+      let current = elements[0].id;
+      for (const el of elements) {
+        const top = el.getBoundingClientRect().top + window.scrollY;
+        if (scrollMarker >= top) {
+          current = el.id;
+        }
+      }
+      setActiveId(current);
+    };
+
+    const onScrollOrResize = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateActive);
+      }
+    };
+
+    updateActive();
+    window.addEventListener("scroll", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", onScrollOrResize);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScrollOrResize);
+      window.removeEventListener("resize", onScrollOrResize);
+    };
   }, []);
 
   useEffect(() => {

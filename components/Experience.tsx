@@ -16,85 +16,115 @@ import { SpotlightCard } from "./SpotlightCard";
 import { BorderBeam } from "./BorderBeam";
 import { EASE_CINEMATIC } from "./motion/motionUtils";
 
+/**
+ * Returns an element's layout offsetTop relative to an ancestor, ignoring CSS transforms
+ * so bullet checkpoints remain pixel-exact even while cards animate vertically.
+ */
+function getOffsetTopRelativeTo(el: HTMLElement, ancestor: HTMLElement): number {
+  let y = 0;
+  let node: HTMLElement | null = el;
+  while (node && node !== ancestor) {
+    y += node.offsetTop;
+    node = node.offsetParent as HTMLElement | null;
+  }
+  return y;
+}
+
 export function Experience() {
   const railRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const bulletRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const bulletStopsRef = useRef<number[]>([]);
+  const prevReachedRef = useRef<boolean[]>([]);
   const prefersReducedMotion = useReducedMotion();
 
   const [railHeight, setRailHeight] = useState(0);
-  const [bulletStops, setBulletStops] = useState<number[]>([]);
   const [reachedBullets, setReachedBullets] = useState<boolean[]>([]);
   const [tipPulseKey, setTipPulseKey] = useState(0);
 
   const { scrollYProgress } = useScroll({
-    target: railRef,
+    target: trackRef,
     offset: ["start 78%", "end 58%"],
   });
 
   const smoothScaleY = useSpring(scrollYProgress, {
-    stiffness: 170,
-    damping: 26,
+    stiffness: 220,
+    damping: 30,
     restDelta: 0.001,
   });
 
-  // GPU-composited translateY instead of animating layout `top`
+  // GPU-composited translateY locked strictly to the track height
   const tipY = useTransform(smoothScaleY, [0, 1], [0, railHeight]);
-  const tipOpacity = useTransform(smoothScaleY, [0, 0.03, 1], [0.4, 1, 1]);
+  const tipOpacity = useTransform(smoothScaleY, [0, 0.02, 1], [0.55, 1, 1]);
 
-  // Measure rail height & normalized vertical positions of each bullet checkpoint
+  // Measure track height & transform-independent bullet stops
   useEffect(() => {
     const measure = () => {
       const railEl = railRef.current;
       const trackEl = trackRef.current;
       if (!railEl || !trackEl) return;
 
-      const railRect = railEl.getBoundingClientRect();
-      const trackRect = trackEl.getBoundingClientRect();
-      if (railRect.height <= 0 || trackRect.height <= 0) return;
+      const trackTop = trackEl.offsetTop;
+      const trackHeight = trackEl.offsetHeight;
+      if (trackHeight <= 0) return;
 
-      setRailHeight(trackRect.height);
+      setRailHeight(trackHeight);
 
       const stops = bulletRefs.current
         .filter((el): el is HTMLLIElement => Boolean(el))
         .map((el) => {
-          const r = el.getBoundingClientRect();
-          const centerY = r.top + r.height * 0.45 - railRect.top;
-          return Math.max(0.05, Math.min(0.98, centerY / railRect.height));
+          const yInRail = getOffsetTopRelativeTo(el, railEl) + 12; // bullet dot center
+          const normalized = (yInRail - trackTop) / trackHeight;
+          return Math.max(0.02, Math.min(0.99, normalized));
         });
-      setBulletStops(stops);
+
+      bulletStopsRef.current = stops;
+
+      // Immediately sync reached state against current progress after any resize
+      const current = smoothScaleY.get();
+      const synced = stops.map((stop) => current >= stop);
+      prevReachedRef.current = synced;
+      setReachedBullets(synced);
     };
 
     measure();
+    const ro = new ResizeObserver(measure);
+    if (railRef.current) ro.observe(railRef.current);
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(measure);
+    }
     window.addEventListener("resize", measure);
-    const timer = window.setTimeout(measure, 350);
     return () => {
+      ro.disconnect();
       window.removeEventListener("resize", measure);
-      window.clearTimeout(timer);
     };
-  }, []);
+  }, [smoothScaleY]);
 
-  // Trigger glow/pulse when the scrolling rail tip crosses each bullet checkpoint
+  // Light up each bullet checkpoint the instant the traveling glowing tip crosses it
   useMotionValueEvent(smoothScaleY, "change", (latest) => {
-    if (bulletStops.length === 0) return;
-    setReachedBullets((prev) => {
-      let crossedNew = false;
-      const next = bulletStops.map((stop, idx) => {
-        const hit = latest >= stop - 0.02;
+    const stops = bulletStopsRef.current;
+    if (stops.length === 0) return;
+
+    const prev = prevReachedRef.current;
+    let changed = prev.length !== stops.length;
+    let crossedNew = false;
+
+    const next = stops.map((stop, idx) => {
+      const hit = latest >= stop;
+      if (hit !== Boolean(prev[idx])) {
+        changed = true;
         if (hit && !prev[idx]) crossedNew = true;
-        return hit;
-      });
+      }
+      return hit;
+    });
+
+    if (changed) {
+      prevReachedRef.current = next;
+      setReachedBullets(next);
       if (crossedNew) {
         setTipPulseKey((k) => k + 1);
       }
-      if (
-        prev.length === next.length &&
-        prev.every((val, i) => val === next[i])
-      ) {
-        return prev;
-      }
-      return next;
-    });
+    }
   });
 
   // Track global flat index across experience items
@@ -117,11 +147,11 @@ export function Experience() {
           index="04"
           label="Experience"
           title="Work & Internship"
-          subtitle="Hands-on engineering experience across full-stack web applications and real-time communication."
+          subtitle="Production freelance systems and full-stack web development internship experience."
         />
 
         <div ref={railRef} className="relative pl-8 sm:pl-12">
-          {/* Base rail track */}
+          {/* Base rail track (center at 12px mobile / 16px desktop) */}
           <div
             aria-hidden="true"
             className="absolute left-[11px] sm:left-[15px] top-2 bottom-2 w-[2px] rounded-full bg-white/10"
@@ -141,7 +171,7 @@ export function Experience() {
               className="h-full w-full rounded-full bg-gradient-to-b from-[#38BDF8] via-[#818CF8] to-[#38BDF8] shadow-[0_0_16px_rgba(56,189,248,0.75)] will-change-transform"
             />
 
-            {/* Traveling glowing cyan tip node (strictly GPU transform + opacity) */}
+            {/* Traveling glowing cyan tip node locked strictly to the track tip */}
             {!prefersReducedMotion && (
               <motion.div
                 style={{
@@ -150,14 +180,15 @@ export function Experience() {
                 }}
                 className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 will-change-transform"
               >
-                {/* Checkpoint burst ripple triggered when reaching each bullet */}
-                <motion.span
-                  key={tipPulseKey}
-                  initial={{ scale: 0.7, opacity: 0.9 }}
-                  animate={{ scale: 2.8, opacity: 0 }}
-                  transition={{ duration: 0.65, ease: EASE_CINEMATIC }}
-                  className="absolute inset-0 rounded-full bg-[#38BDF8] will-change-transform"
-                />
+                {tipPulseKey > 0 && (
+                  <motion.span
+                    key={tipPulseKey}
+                    initial={{ scale: 0.7, opacity: 0.85 }}
+                    animate={{ scale: 2.6, opacity: 0 }}
+                    transition={{ duration: 0.55, ease: EASE_CINEMATIC }}
+                    className="absolute inset-0 rounded-full bg-[#38BDF8] will-change-transform"
+                  />
+                )}
                 <span className="relative block h-3.5 w-3.5 rounded-full border-2 border-[#F8FAFC] bg-[#38BDF8] shadow-[0_0_22px_rgba(56,189,248,0.95),0_0_38px_rgba(129,140,248,0.65)]" />
               </motion.div>
             )}
@@ -165,40 +196,24 @@ export function Experience() {
 
           <div className="space-y-8">
             {EXPERIENCE.map((item) => (
-              <motion.div
-                key={`${item.company}-${item.dates}`}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: "some" }}
-                transition={{ duration: 0.45, ease: EASE_CINEMATIC }}
-                className="relative"
-              >
-                {/* Glowing node pinned to rail beside company header */}
+              <div key={`${item.company}-${item.dates}`} className="relative">
+                {/* Circular pin node stays dead-center on the rail (never slides with card entrance) */}
                 <span
                   aria-hidden="true"
-                  className="absolute -left-[27px] sm:-left-[39px] top-7 flex h-4 w-4 items-center justify-center rounded-full border border-[#38BDF8]/70 bg-[#070913] shadow-[0_0_18px_rgba(56,189,248,0.6)]"
+                  className="absolute -left-[28px] sm:-left-[40px] top-7 z-10 flex h-4 w-4 items-center justify-center rounded-full border border-[#38BDF8]/70 bg-[#070913] shadow-[0_0_18px_rgba(56,189,248,0.6)]"
                 >
                   <span className="relative h-1.5 w-1.5 rounded-full bg-[#38BDF8] pulse-dot" />
                 </span>
 
-                {/* Horizontal curtain unfold emerging out from the timeline */}
+                {/* Crisp card entrance */}
                 <motion.div
                   initial={
-                    prefersReducedMotion
-                      ? { clipPath: "inset(0 0% 0 0 round 1rem)" }
-                      : { clipPath: "inset(0 100% 0 0 round 1rem)", opacity: 0.85 }
+                    prefersReducedMotion ? { y: 0, opacity: 1 } : { y: 18, opacity: 0.92 }
                   }
-                  whileInView={{
-                    clipPath: "inset(0 0% 0 0 round 1rem)",
-                    opacity: 1,
-                  }}
+                  whileInView={{ y: 0, opacity: 1 }}
                   viewport={{ once: true, amount: "some" }}
-                  transition={{
-                    duration: 0.85,
-                    delay: 0.1,
-                    ease: EASE_CINEMATIC,
-                  }}
-                  className="relative rounded-2xl will-change-[clip-path,opacity]"
+                  transition={{ duration: 0.45, ease: EASE_CINEMATIC }}
+                  className="relative rounded-2xl will-change-transform"
                 >
                   <BorderBeam
                     duration={8.5}
@@ -206,89 +221,87 @@ export function Experience() {
                     colorVia="#6366F1"
                     colorTo="#A855F7"
                   />
-                  <SpotlightCard tiltStrength={2.4} className="p-6 sm:p-8">
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-6 border-b border-white/10">
-                    <div>
-                      <div className="inline-flex items-center gap-2 font-mono text-xs text-[#38BDF8]">
-                        <Briefcase className="h-3.5 w-3.5" />
-                        <span>{item.company}</span>
+                  <SpotlightCard tiltStrength={1.5} className="p-6 sm:p-8">
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-6 border-b border-white/10">
+                      <div>
+                        <div className="inline-flex items-center gap-2 font-mono text-xs text-[#38BDF8]">
+                          <Briefcase className="h-3.5 w-3.5" />
+                          <span>{item.company}</span>
+                        </div>
+                        <h3 className="mt-2 font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#F8FAFC]">
+                          {item.role}
+                        </h3>
                       </div>
-                      <h3 className="mt-2 font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#F8FAFC]">
-                        {item.role}
-                      </h3>
+
+                      <div className="flex flex-col sm:items-end gap-2 shrink-0">
+                        <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#38BDF8]/25 bg-[#38BDF8]/10 px-3 py-1 font-mono text-xs text-[#38BDF8]">
+                          <Calendar className="h-3 w-3" />
+                          <span>{item.dates}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#94A3B8]">
+                          <Globe2 className="h-3.5 w-3.5 text-[#475569]" />
+                          <span>{item.mode}</span>
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="flex flex-col sm:items-end gap-2 shrink-0">
-                      <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#38BDF8]/25 bg-[#38BDF8]/10 px-3 py-1 font-mono text-xs text-[#38BDF8]">
-                        <Calendar className="h-3 w-3" />
-                        <span>{item.dates}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#94A3B8]">
-                        <Globe2 className="h-3.5 w-3.5 text-[#475569]" />
-                        <span>{item.mode}</span>
-                      </span>
-                    </div>
-                  </div>
-
-                  <ul className="mt-6 space-y-3.5">
-                    {item.highlights.map((point) => {
-                      const idx = globalBulletIdx++;
-                      const reached =
-                        prefersReducedMotion || Boolean(reachedBullets[idx]);
-                      return (
-                        <li
-                          key={point}
-                          ref={(el) => {
-                            bulletRefs.current[idx] = el;
-                          }}
-                          className="relative flex items-start gap-3 text-[15px] leading-relaxed text-[#94A3B8]"
-                        >
-                          {/* GPU-composited layered checkpoint dot (opacity + scale only) */}
-                          <span
-                            aria-hidden="true"
-                            className="relative mt-2.5 h-1.5 w-1.5 shrink-0"
+                    <ul className="mt-6 space-y-3.5">
+                      {item.highlights.map((point) => {
+                        const idx = globalBulletIdx++;
+                        const reached =
+                          prefersReducedMotion || Boolean(reachedBullets[idx]);
+                        return (
+                          <li
+                            key={point}
+                            ref={(el) => {
+                              bulletRefs.current[idx] = el;
+                            }}
+                            className="relative flex items-start gap-3 text-[15px] leading-relaxed text-[#94A3B8]"
                           >
-                            <span className="absolute inset-0 rounded-full bg-[#475569]" />
-                            <motion.span
-                              initial={false}
-                              animate={{
-                                opacity: reached ? 1 : 0,
-                                scale: reached ? [1, 1.55, 1] : 0.7,
-                              }}
-                              transition={{
-                                duration: 0.45,
-                                ease: EASE_CINEMATIC,
-                              }}
-                              className="absolute inset-0 rounded-full bg-[#38BDF8] shadow-[0_0_12px_rgba(56,189,248,0.9)] will-change-transform"
-                            />
-                          </span>
-                          <span
-                            className={`transition-colors duration-300 ${
-                              reached ? "text-[#F8FAFC]/90" : "text-[#94A3B8]"
-                            }`}
-                          >
-                            {point}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                            {/* Instant-response GPU checkpoint dot */}
+                            <span
+                              aria-hidden="true"
+                              className="relative mt-2.5 h-1.5 w-1.5 shrink-0"
+                            >
+                              <span className="absolute inset-0 rounded-full bg-[#475569]" />
+                              <motion.span
+                                initial={false}
+                                animate={{
+                                  opacity: reached ? 1 : 0,
+                                  scale: reached ? 1.15 : 0.7,
+                                }}
+                                transition={{
+                                  duration: 0.2,
+                                  ease: EASE_CINEMATIC,
+                                }}
+                                className="absolute inset-0 rounded-full bg-[#38BDF8] shadow-[0_0_12px_rgba(56,189,248,0.95)] will-change-transform"
+                              />
+                            </span>
+                            <span
+                              className={`transition-colors duration-200 ${
+                                reached ? "text-[#F8FAFC]/95" : "text-[#94A3B8]"
+                              }`}
+                            >
+                              {point}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
 
-                  <div className="mt-6 flex flex-wrap gap-2">
-                    {["Frontend UI", "Backend APIs", "WebSockets", "Socket.io"].map(
-                      (tag) => (
+                    <div className="mt-6 flex flex-wrap gap-2">
+                      {item.tags.map((tag) => (
                         <span
                           key={tag}
                           className="rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1 font-mono text-[11px] text-[#94A3B8]"
                         >
                           {tag}
                         </span>
-                      )
-                    )}
-                  </div>
-                </SpotlightCard>
+                      ))}
+                    </div>
+                  </SpotlightCard>
                 </motion.div>
-              </motion.div>
+              </div>
             ))}
           </div>
         </div>
