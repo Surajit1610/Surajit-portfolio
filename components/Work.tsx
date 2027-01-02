@@ -493,30 +493,30 @@ function FreelanceShowcaseCard({ project }: { project: FreelanceProject }) {
               </p>
             </div>
 
-            {/* Live CTA */}
+            {/* Repository CTA */}
             <div className="mt-6 flex flex-wrap items-center gap-4">
               <MagneticButton strength={10} innerStrength={0.3}>
                 <a
-                  href={project.liveUrl}
+                  href={project.githubUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 rounded-full bg-[#38BDF8] px-5 py-2.5 text-sm font-semibold text-[#090A0F] transition-colors hover:bg-[#7DD3FC]"
                 >
-                  <Globe className="h-4 w-4" />
-                  <span>Visit Live Scanner</span>
+                  <Code2 className="h-4 w-4" />
+                  <span>View on GitHub</span>
                   <ArrowUpRight className="h-4 w-4" />
                 </a>
               </MagneticButton>
-              <span className="font-mono text-xs text-[#475569]">
+              <span className="truncate font-mono text-xs text-[#475569]">
                 {project.displayHost}
               </span>
             </div>
           </div>
 
-          {/* Right: Live Screenshot in dark browser chrome */}
+          {/* Right: Screenshot in dark browser chrome */}
           <div className="lg:col-span-7">
             <a
-              href={project.liveUrl}
+              href={project.githubUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="group/shot block overflow-hidden rounded-2xl border border-white/10 bg-[#090A0F] shadow-[0_20px_60px_rgba(0,0,0,0.55)] transition-colors hover:border-[#38BDF8]/40"

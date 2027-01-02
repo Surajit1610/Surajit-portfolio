@@ -173,7 +173,7 @@ export const EXPERIENCE: ExperienceItem[] = [
     dates: "Oct 2025 – Present",
     highlights: [
       "End-to-end architecture, development, and production deployment of client web applications using Next.js, TypeScript, Node.js, and FastAPI.",
-      "Designed and shipped AI Trader (aitrader.save-more.in), a 5-container Docker Compose market scanner with BullMQ/Redis scheduling, deterministic pandas-ta screening, Gemini 2.5 Flash validation, and automated email/push alerts.",
+      "Designed and shipped AI Trader, a 5-container Docker Compose market scanner with BullMQ/Redis scheduling, deterministic pandas-ta screening, Gemini 2.5 Flash validation, and automated email/push alerts.",
       "Manage Linux VPS hosting, Nginx reverse proxying, containerized services, and third-party API integrations (Resend, OneSignal, OpenRouter).",
     ],
     tags: [
@@ -305,7 +305,7 @@ export interface FreelanceProject {
   subtitle: string;
   tagline: string;
   description: string;
-  liveUrl: string;
+  githubUrl: string;
   displayHost: string;
   image: string;
   deploymentNote: string;
@@ -323,8 +323,8 @@ export const FREELANCE_PROJECTS: FreelanceProject[] = [
     tagline: "AI-Powered Market Scanner for Active Traders",
     description:
       "Production multi-container market scanner engineered for a freelance client to automate technical screening and validate high-probability trade setups. Instead of sending raw chart lists straight to an LLM, it enforces a strict 2-stage verification funnel combining deterministic math indicators with low-temperature Gemini 2.5 Flash confluence analysis.",
-    liveUrl: "https://aitrader.save-more.in/",
-    displayHost: "aitrader.save-more.in",
+    githubUrl: "https://github.com/Surajit1610/AI-Trading-Scanner",
+    displayHost: "github.com/Surajit1610/AI-Trading-Scanner",
     image: "/images/projects/ai-trader.png",
     deploymentNote:
       "5-container Docker Compose stack on a Linux VPS behind Nginx over an isolated internal bridge network (scanner-network), with Redis and MongoDB bound strictly to localhost.",
